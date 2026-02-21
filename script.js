@@ -1,15 +1,16 @@
-/* Shift Handover (7–7) — click/select based — localStorage only */
+/* Shift Handover (7–7) — FINAL — offline/localStorage */
 
 const DEFAULT_STAFF = ["Aymen","Sunil","Chandra","Pratima","Henry","Laxman","Ramesh"];
 
+// All items: Count + Condition (Good / Not Good / Missing)
 const ITEMS = [
   { key: "logbook", label: "Log book" },
 
-  { key: "mobilePhone", label: "Mobile phone" },
   { key: "keysLocker", label: "Keys locker" },
-  { key: "otherKeys", label: "Other keys" },
+  { key: "otherKeys", label: "Other keys" }, // ✅ extra section
 
-  { key: "landlinePhone", label: "Landline phone " },
+  { key: "landlinePhone", label: "Landline phone (device)" },
+  { key: "mobilePhone", label: "Mobile phone" },
   { key: "mobileCharger", label: "Mobile charger" },
   { key: "powerExtension", label: "Power extension" },
   { key: "torch", label: "Torch" },
@@ -29,13 +30,13 @@ const LOST_FOUND_WHERE_PRESETS = [
   "Lobby","Beach","Restaurant","Toilet","Pool area","Corridor","Staff area","Outside","Other"
 ];
 
-const STORAGE_KEY = "shift_handover_logs_final";
+const STORAGE_KEY = "shift_handover_logs_final_v2";
 const THEME_KEY = "shift_theme_v1";
 const STAFF_KEY = "handover_staff_list_v1";
 
 const DEFAULT_SHOW_LIMIT = 10;
 
-// DOM
+// ===== DOM =====
 const dateInput = document.getElementById("dateInput");
 const timeInput = document.getElementById("timeInput");
 const dayBtn = document.getElementById("dayBtn");
@@ -69,36 +70,35 @@ const saveBtn = document.getElementById("saveBtn");
 const clearBtn = document.getElementById("clearBtn");
 const printBtn = document.getElementById("printBtn");
 
-// Saved logs section
+// Saved Logs controls
 const refreshLogsBtn = document.getElementById("refreshLogsBtn");
 const toggleViewBtn = document.getElementById("toggleViewBtn");
 const clearAllLogsBtn = document.getElementById("clearAllLogsBtn");
 const savedLogsList = document.getElementById("savedLogsList");
 const logsHint = document.getElementById("logsHint");
 
-// Admin
+// Admin controls
 const newStaffInput = document.getElementById("newStaffInput");
 const addStaffBtn = document.getElementById("addStaffBtn");
 const staffListUI = document.getElementById("staffListUI");
 const resetStaffBtn = document.getElementById("resetStaffBtn");
 
-// Runtime staff list (editable)
+// ===== Runtime data =====
 let STAFF = [];
 
-// State
 let state = {
   shift: "Day",
-  items: {},
+  items: {},                 // key -> {count:number, condition:string}
   camerasWorking: 0,
   camerasNotWorking: 0,
-  landline: { number: "01", condition: "Good" },
-  lostFound: { count: 0, items: [] },
+  landline: { number: "01", condition: "Good" }, // separate from "landlinePhone" item
+  lostFound: { count: 0, items: [] },            // {count, items:[{name,where,foundBy,time}]}
   otherInPositionText: ""
 };
 
 let showAllLogs = false;
 
-/* ===== helpers ===== */
+// ===== Helpers =====
 function pad2(n){ return String(n).padStart(2,"0"); }
 function todayISO(){
   const d = new Date();
@@ -119,8 +119,11 @@ function escapeHTML(s){
 function cryptoRandomId(){
   return (self.crypto?.randomUUID?.() || `id_${Math.random().toString(16).slice(2)}_${Date.now()}`);
 }
+function normalizeName(name){
+  return (name || "").trim().replace(/\s+/g, " ");
+}
 
-/* ===== theme ===== */
+// ===== Theme =====
 function applyTheme(theme){
   document.body.setAttribute("data-theme", theme);
   themeToggleBtn.textContent = (theme === "light") ? "Dark" : "Light";
@@ -135,10 +138,21 @@ function initTheme(){
   });
 }
 
-/* ===== selects ===== */
+// ===== Staff storage =====
+function loadStaff(){
+  try{
+    const saved = JSON.parse(localStorage.getItem(STAFF_KEY) || "null");
+    if(Array.isArray(saved) && saved.length) return saved;
+  }catch{}
+  return [...DEFAULT_STAFF];
+}
+function saveStaff(list){
+  localStorage.setItem(STAFF_KEY, JSON.stringify(list));
+}
 function fillSelect(selectEl, values, placeholder){
   const current = selectEl.value;
   selectEl.innerHTML = "";
+
   const opt0 = document.createElement("option");
   opt0.value = "";
   opt0.textContent = placeholder;
@@ -151,21 +165,55 @@ function fillSelect(selectEl, values, placeholder){
     selectEl.appendChild(opt);
   });
 
-  // keep previous selection if still exists
   if(values.includes(current)) selectEl.value = current;
 }
-function fillNumberSelect(selectEl, min, max, selected){
-  selectEl.innerHTML = "";
-  for(let i=min; i<=max; i++){
-    const opt = document.createElement("option");
-    opt.value = String(i);
-    opt.textContent = String(i);
-    selectEl.appendChild(opt);
+function setStaff(list){
+  STAFF = (list || []).map(normalizeName).filter(Boolean);
+
+  fillSelect(outgoingSelect, STAFF, "Select outgoing staff");
+  fillSelect(incomingSelect, STAFF, "Select incoming staff");
+  fillSelect(lfFoundBy, STAFF, "Found by (staff)");
+
+  if(!STAFF.includes(outgoingSelect.value)) outgoingSelect.value = STAFF[0] ?? "";
+  if(!STAFF.includes(incomingSelect.value)) incomingSelect.value = STAFF[1] ?? STAFF[0] ?? "";
+
+  renderStaffListUI();
+  updateSentence();
+}
+function renderStaffListUI(){
+  staffListUI.innerHTML = "";
+  if(STAFF.length === 0){
+    staffListUI.innerHTML = `<div class="muted small">No staff added.</div>`;
+    return;
   }
-  selectEl.value = String(selected ?? min);
+
+  STAFF.forEach(name => {
+    const chip = document.createElement("div");
+    chip.className = "staff-chip";
+
+    const left = document.createElement("div");
+    left.innerHTML = `<strong>${escapeHTML(name)}</strong>`;
+
+    const rmBtn = document.createElement("button");
+    rmBtn.type = "button";
+    rmBtn.className = "btn danger";
+    rmBtn.textContent = "Remove";
+    rmBtn.addEventListener("click", () => {
+      const ok = confirm(`Remove ${name}?`);
+      if(!ok) return;
+
+      const updated = STAFF.filter(n => n !== name);
+      saveStaff(updated);
+      setStaff(updated);
+    });
+
+    chip.appendChild(left);
+    chip.appendChild(rmBtn);
+    staffListUI.appendChild(chip);
+  });
 }
 
-/* ===== shift sentence ===== */
+// ===== Shift sentence =====
 function setShift(shift){
   state.shift = shift;
   if(shift === "Day"){
@@ -189,10 +237,11 @@ function updateSentence(){
     `I, ${shiftFrom} shift S/O ${outgoing} handover to ${shiftTo} shift S/O ${incoming}, below listed (${dateVal}).`;
 }
 
-/* ===== segmented buttons ===== */
+// ===== Segmented buttons =====
 function createSeg(container, options, initialValue, onChange){
   container.innerHTML = "";
   const buttons = [];
+
   options.forEach(val => {
     const b = document.createElement("button");
     b.type = "button";
@@ -214,7 +263,18 @@ function createSeg(container, options, initialValue, onChange){
   return { setActive };
 }
 
-/* ===== items ===== */
+function fillNumberSelect(selectEl, min, max, selected){
+  selectEl.innerHTML = "";
+  for(let i=min; i<=max; i++){
+    const opt = document.createElement("option");
+    opt.value = String(i);
+    opt.textContent = String(i);
+    selectEl.appendChild(opt);
+  }
+  selectEl.value = String(selected ?? min);
+}
+
+// ===== Items grid =====
 function renderItems(){
   itemsGrid.innerHTML = "";
 
@@ -223,18 +283,18 @@ function renderItems(){
       state.items[item.key] = { count: 0, condition: "Good" };
     }
 
-    const el = document.createElement("div");
-    el.className = "item";
+    const wrap = document.createElement("div");
+    wrap.className = "item";
 
     const title = document.createElement("div");
     title.className = "item-title";
-    title.innerHTML = `<strong>${item.label}</strong><span></span>`;
-    el.appendChild(title);
+    title.innerHTML = `<strong>${item.label}</strong><span>Count + Condition</span>`;
+    wrap.appendChild(title);
 
     const row = document.createElement("div");
     row.className = "grid2";
 
-    // Count dropdown (0–20)
+    // count dropdown 0–20
     const left = document.createElement("div");
     left.innerHTML = `<div class="field-label">Count</div>`;
     const sel = document.createElement("select");
@@ -251,7 +311,7 @@ function renderItems(){
     });
     left.appendChild(sel);
 
-    // Condition buttons
+    // condition buttons
     const right = document.createElement("div");
     right.innerHTML = `<div class="field-label">Condition</div>`;
     const seg = document.createElement("div");
@@ -267,13 +327,13 @@ function renderItems(){
 
     row.appendChild(left);
     row.appendChild(right);
-    el.appendChild(row);
+    wrap.appendChild(row);
 
-    itemsGrid.appendChild(el);
+    itemsGrid.appendChild(wrap);
   });
 }
 
-/* ===== lost & found ===== */
+// ===== Lost & Found =====
 function renderCountButtons(container, min=0, max=20){
   container.innerHTML = "";
   for(let n=min; n<=max; n++){
@@ -294,13 +354,14 @@ function updateCountUI(container, activeNumber){
     btn.classList.toggle("active", Number(btn.textContent) === activeNumber);
   });
 }
+
 function addLostFoundItem(){
   const preset = lfItemNamePreset.value;
   const otherName = (lfItemNameOther.value || "").trim();
   let name = preset || otherName;
 
   if(!name){
-    alert("Select an item name preset or type a name (optional).");
+    alert("Select an item name preset or type a name.");
     return;
   }
   if(name === "Other" && otherName) name = otherName;
@@ -311,10 +372,9 @@ function addLostFoundItem(){
 
   state.lostFound.items.push({ name, where, foundBy, time });
 
-  if(state.lostFound.count === 0){
-    state.lostFound.count = state.lostFound.items.length;
-    updateCountUI(lostFoundCountButtons, state.lostFound.count);
-  }
+  // Keep count in sync if user didn't select it
+  state.lostFound.count = state.lostFound.items.length;
+  updateCountUI(lostFoundCountButtons, state.lostFound.count);
 
   lfItemNamePreset.value = "";
   lfItemNameOther.value = "";
@@ -324,6 +384,7 @@ function addLostFoundItem(){
 
   renderLostFoundList();
 }
+
 function renderLostFoundList(){
   lfList.innerHTML = "";
   if(state.lostFound.items.length === 0){
@@ -353,15 +414,15 @@ function renderLostFoundList(){
       updateCountUI(lostFoundCountButtons, state.lostFound.count);
       renderLostFoundList();
     });
-    right.appendChild(rmBtn);
 
+    right.appendChild(rmBtn);
     row.appendChild(left);
     row.appendChild(right);
     lfList.appendChild(row);
   });
 }
 
-/* ===== logs ===== */
+// ===== Logs storage =====
 function loadLogs(){
   try{ return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
   catch{ return []; }
@@ -382,15 +443,154 @@ function clearAllLogs(){
   localStorage.removeItem(STORAGE_KEY);
   renderSavedLogs();
 }
-function summarizeItemsAsLines(itemsObj){
-  const lines = [];
-  for(const it of ITEMS){
-    const v = itemsObj[it.key];
-    if(!v) continue;
-    lines.push(`${it.label}: ${v.count} / ${v.condition}`);
-  }
-  return lines;
+
+function collectForm(){
+  return {
+    id: cryptoRandomId(),
+    createdAtISO: new Date().toISOString(),
+    date: dateInput.value || todayISO(),
+    time: timeInput.value || nowTimeHHMM(),
+    shift: state.shift,
+    outgoing: outgoingSelect.value || "",
+    incoming: incomingSelect.value || "",
+    sentence: handoverSentence.textContent || "",
+    items: JSON.parse(JSON.stringify(state.items)),
+    cameras: { working: state.camerasWorking, notWorking: state.camerasNotWorking },
+    landline: {
+      number: landlineNumber.value || "01",
+      condition: state.landline.condition || "Good"
+    },
+    lostFound: {
+      count: Number(state.lostFound.count ?? 0),
+      items: [...(state.lostFound.items || [])]
+    },
+    otherInPositionText: (state.otherInPositionText || "").trim()
+  };
 }
+
+function saveLog(){
+  const data = collectForm();
+  if(!data.outgoing || !data.incoming){
+    alert("Please select outgoing and incoming staff.");
+    return;
+  }
+
+  const logs = loadLogs();
+  logs.unshift(data);
+  saveLogs(logs);
+
+  alert("Saved!");
+  renderSavedLogs();
+  savedLogsList.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function clearForm(){
+  state.shift = "Day";
+  state.items = {};
+  state.camerasWorking = 0;
+  state.camerasNotWorking = 0;
+  state.landline = { number: "01", condition: "Good" };
+  state.lostFound = { count: 0, items: [] };
+  state.otherInPositionText = "";
+
+  dateInput.value = todayISO();
+  timeInput.value = nowTimeHHMM();
+
+  outgoingSelect.value = STAFF[0] ?? "";
+  incomingSelect.value = STAFF[1] ?? STAFF[0] ?? "";
+
+  setShift("Day");
+  renderItems();
+
+  fillNumberSelect(camWorkingSelect, 0, 64, 0);
+  fillNumberSelect(camNotWorkingSelect, 0, 64, 0);
+
+  landlineNumber.value = "01";
+  createSeg(landlineSeg, ["Good","Not Good","N/A"], "Good", (v) => state.landline.condition = v);
+
+  renderCountButtons(lostFoundCountButtons, 0, 20);
+  renderLostFoundList();
+
+  otherInPositionText.value = "";
+  updateSentence();
+}
+
+// ===== Report output (table) =====
+function conditionBadge(cond){
+  return `<span class="badge">${escapeHTML(cond || "")}</span>`;
+}
+
+function buildItemsTableHTML(itemsObj){
+  let rows = "";
+  for(const it of ITEMS){
+    const v = itemsObj?.[it.key];
+    if(!v) continue;
+    rows += `
+      <tr>
+        <td>${escapeHTML(it.label)}</td>
+        <td>${Number(v.count ?? 0)}</td>
+        <td>${conditionBadge(v.condition)}</td>
+      </tr>`;
+  }
+
+  return `
+    <div class="report">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th style="width:55%;">Item</th>
+            <th style="width:15%;">Count</th>
+            <th style="width:30%;">Condition</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows || `<tr><td colspan="3" class="mini">No items recorded.</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function buildLostFoundHTML(lostFound){
+  const count = Number(lostFound?.count ?? 0);
+  const list = Array.isArray(lostFound?.items) ? lostFound.items : [];
+
+  let rows = "";
+  list.forEach((it, idx) => {
+    rows += `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escapeHTML(it.name || "")}</td>
+        <td>${escapeHTML(it.where || "")}</td>
+        <td>${escapeHTML(it.foundBy || "")}</td>
+        <td>${escapeHTML(it.time || "")}</td>
+      </tr>
+    `;
+  });
+
+  return `
+    <div style="margin-top:12px;">
+      <div class="mini"><strong>Lost & Found count:</strong> ${count}</div>
+      <div class="report" style="margin-top:8px;">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th style="width:8%;">#</th>
+              <th style="width:30%;">Item</th>
+              <th style="width:22%;">Where</th>
+              <th style="width:22%;">Found by</th>
+              <th style="width:18%;">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows || `<tr><td colspan="5" class="mini">No lost & found items added.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
 function renderSavedLogs(){
   const logs = loadLogs();
   savedLogsList.innerHTML = "";
@@ -419,7 +619,11 @@ function renderSavedLogs(){
       <div><strong>${escapeHTML(log.date)} ${escapeHTML(log.time)}</strong> • ${escapeHTML(log.shift)} Shift</div>
       <div class="muted small">From: ${escapeHTML(log.outgoing)} → To: ${escapeHTML(log.incoming)}</div>
       <div class="muted small">${escapeHTML(log.sentence)}</div>
-      <div class="muted small">Cameras: ${log.cameras?.working ?? 0} working / ${log.cameras?.notWorking ?? 0} not working • Lost&Found: ${log.lostFound?.count ?? 0}</div>
+      <div class="muted small">
+        Cameras: ${log.cameras?.working ?? 0} working / ${log.cameras?.notWorking ?? 0} not working
+        • Landline: ${escapeHTML(log.landline?.number ?? "01")} (${escapeHTML(log.landline?.condition ?? "Good")})
+      </div>
+      ${log.otherInPositionText ? `<div class="muted small"><strong>Other in position:</strong> ${escapeHTML(log.otherInPositionText)}</div>` : ""}
     `;
 
     const right = document.createElement("div");
@@ -433,171 +637,36 @@ function renderSavedLogs(){
     delBtn.addEventListener("click", () => deleteLog(log.id));
 
     right.appendChild(delBtn);
+
     top.appendChild(left);
     top.appendChild(right);
     card.appendChild(top);
 
-    const linesWrap = document.createElement("div");
-    linesWrap.style.marginTop = "10px";
+    // Items table
+    const itemsWrap = document.createElement("div");
+    itemsWrap.innerHTML = buildItemsTableHTML(log.items || {});
+    card.appendChild(itemsWrap);
 
-    const lines = summarizeItemsAsLines(log.items || {});
-    lines.forEach(t => {
-      const line = document.createElement("div");
-      line.className = "muted small";
-      line.textContent = t;
-      linesWrap.appendChild(line);
-    });
+    // Lost & Found table
+    const lfWrap = document.createElement("div");
+    lfWrap.innerHTML = buildLostFoundHTML(log.lostFound || {});
+    card.appendChild(lfWrap);
 
-    if(log.otherInPositionText){
-      const extra = document.createElement("div");
-      extra.className = "muted small";
-      extra.style.marginTop = "8px";
-      extra.textContent = `Other in position: ${log.otherInPositionText}`;
-      linesWrap.appendChild(extra);
-    }
-
-    card.appendChild(linesWrap);
     savedLogsList.appendChild(card);
   });
 }
-function collectForm(){
-  return {
-    id: cryptoRandomId(),
-    createdAtISO: new Date().toISOString(),
-    date: dateInput.value || todayISO(),
-    time: timeInput.value || nowTimeHHMM(),
-    shift: state.shift,
-    outgoing: outgoingSelect.value || "",
-    incoming: incomingSelect.value || "",
-    sentence: handoverSentence.textContent || "",
-    items: JSON.parse(JSON.stringify(state.items)),
-    cameras: { working: state.camerasWorking, notWorking: state.camerasNotWorking },
-    landline: { number: landlineNumber.value || "01", condition: state.landline.condition || "Good" },
-    lostFound: { count: state.lostFound.count, items: [...state.lostFound.items] },
-    otherInPositionText: (state.otherInPositionText || "").trim()
-  };
-}
-function saveLog(){
-  const data = collectForm();
-  if(!data.outgoing || !data.incoming){
-    alert("Please select outgoing and incoming staff.");
-    return;
-  }
-  const logs = loadLogs();
-  logs.unshift(data);
-  saveLogs(logs);
-  alert("Saved!");
-  renderSavedLogs();
-  savedLogsList.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-function clearForm(){
-  state.shift = "Day";
-  state.items = {};
-  state.camerasWorking = 0;
-  state.camerasNotWorking = 0;
-  state.landline = { number: "01", condition: "Good" };
-  state.lostFound = { count: 0, items: [] };
-  state.otherInPositionText = "";
 
-  dateInput.value = todayISO();
-  timeInput.value = nowTimeHHMM();
-
-  // keep selections if possible
-  if(STAFF.length){
-    outgoingSelect.value = STAFF[0];
-    incomingSelect.value = STAFF[1] ?? STAFF[0];
-  }else{
-    outgoingSelect.value = "";
-    incomingSelect.value = "";
-  }
-
-  setShift("Day");
-  renderItems();
-
-  fillNumberSelect(camWorkingSelect, 0, 64, 0);
-  fillNumberSelect(camNotWorkingSelect, 0, 64, 0);
-
-  landlineNumber.value = "01";
-  createSeg(landlineSeg, ["Good","Not Good","N/A"], "Good", (v) => state.landline.condition = v);
-
-  renderCountButtons(lostFoundCountButtons, 0, 20);
-  renderLostFoundList();
-
-  otherInPositionText.value = "";
-  updateSentence();
-}
-
-/* ===== STAFF ADMIN (save + load) ===== */
-function loadStaff(){
-  try{
-    const saved = JSON.parse(localStorage.getItem(STAFF_KEY) || "null");
-    if(Array.isArray(saved) && saved.length) return saved;
-  }catch(e){}
-  return [...DEFAULT_STAFF];
-}
-function saveStaff(list){
-  localStorage.setItem(STAFF_KEY, JSON.stringify(list));
-}
-function normalizeName(name){
-  return (name || "").trim().replace(/\s+/g, " ");
-}
-function setStaff(newList){
-  STAFF = [...newList].map(normalizeName).filter(Boolean);
-
-  // Update dropdowns everywhere
-  fillSelect(outgoingSelect, STAFF, "Select outgoing staff");
-  fillSelect(incomingSelect, STAFF, "Select incoming staff");
-  fillSelect(lfFoundBy, STAFF, "Found by (staff)");
-
-  // If current selections are gone, pick defaults
-  if(!STAFF.includes(outgoingSelect.value)) outgoingSelect.value = STAFF[0] ?? "";
-  if(!STAFF.includes(incomingSelect.value)) incomingSelect.value = STAFF[1] ?? STAFF[0] ?? "";
-
-  updateSentence();
-  renderStaffListUI();
-}
-function renderStaffListUI(){
-  staffListUI.innerHTML = "";
-  if(STAFF.length === 0){
-    staffListUI.innerHTML = `<div class="muted small">No staff added.</div>`;
-    return;
-  }
-
-  STAFF.forEach(name => {
-    const chip = document.createElement("div");
-    chip.className = "staff-chip";
-
-    const left = document.createElement("div");
-    left.innerHTML = `<strong>${escapeHTML(name)}</strong>`;
-
-    const rm = document.createElement("button");
-    rm.type = "button";
-    rm.className = "btn danger";
-    rm.textContent = "Remove";
-    rm.addEventListener("click", () => {
-      const ok = confirm(`Remove ${name}?`);
-      if(!ok) return;
-      const updated = STAFF.filter(n => n !== name);
-      saveStaff(updated);
-      setStaff(updated);
-    });
-
-    chip.appendChild(left);
-    chip.appendChild(rm);
-    staffListUI.appendChild(chip);
-  });
-}
-
-/* ===== Init ===== */
+// ===== Init =====
 (function init(){
   initTheme();
 
-  // Load staff list (editable)
+  // Staff list (editable)
   setStaff(loadStaff());
 
   dateInput.value = todayISO();
   timeInput.value = nowTimeHHMM();
 
+  // shifts
   dayBtn.addEventListener("click", () => setShift("Day"));
   nightBtn.addEventListener("click", () => setShift("Night"));
 
@@ -605,38 +674,40 @@ function renderStaffListUI(){
   outgoingSelect.addEventListener("change", updateSentence);
   incomingSelect.addEventListener("change", updateSentence);
 
+  // other in position
   otherInPositionText.addEventListener("input", () => {
     state.otherInPositionText = otherInPositionText.value;
   });
 
-  // Items
+  // items
   renderItems();
 
-  // Cameras dropdowns
+  // cameras
   fillNumberSelect(camWorkingSelect, 0, 64, 0);
   fillNumberSelect(camNotWorkingSelect, 0, 64, 0);
   camWorkingSelect.addEventListener("change", () => state.camerasWorking = Number(camWorkingSelect.value));
   camNotWorkingSelect.addEventListener("change", () => state.camerasNotWorking = Number(camNotWorkingSelect.value));
 
-  // Landline
+  // landline
   landlineNumber.value = "01";
   landlineNumber.addEventListener("change", () => state.landline.number = landlineNumber.value);
   createSeg(landlineSeg, ["Good","Not Good","N/A"], "Good", (v) => state.landline.condition = v);
 
-  // Lost & Found
+  // lost & found presets
   fillSelect(lfItemNamePreset, LOST_FOUND_ITEM_PRESETS, "Item name (preset)");
   fillSelect(lfWhere, LOST_FOUND_WHERE_PRESETS, "Where found");
   lfTime.value = nowTimeHHMM();
+
   lfAddBtn.addEventListener("click", addLostFoundItem);
   renderCountButtons(lostFoundCountButtons, 0, 20);
   renderLostFoundList();
 
-  // Buttons
+  // main buttons
   saveBtn.addEventListener("click", saveLog);
   clearBtn.addEventListener("click", clearForm);
   printBtn.addEventListener("click", () => window.print());
 
-  // Saved logs
+  // saved logs controls
   refreshLogsBtn.addEventListener("click", renderSavedLogs);
   clearAllLogsBtn.addEventListener("click", clearAllLogs);
   toggleViewBtn.addEventListener("click", () => {
@@ -645,12 +716,11 @@ function renderStaffListUI(){
     renderSavedLogs();
   });
 
-  // Admin events
+  // admin controls
   addStaffBtn.addEventListener("click", () => {
     const name = normalizeName(newStaffInput.value);
     if(!name) return;
 
-    // Prevent duplicates (case-insensitive)
     const exists = STAFF.some(n => n.toLowerCase() === name.toLowerCase());
     if(exists){
       alert("This staff name already exists.");
@@ -672,6 +742,7 @@ function renderStaffListUI(){
     setStaff(DEFAULT_STAFF);
   });
 
+  // start
   setShift("Day");
   updateSentence();
   renderSavedLogs();

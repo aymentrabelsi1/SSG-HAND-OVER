@@ -26,7 +26,7 @@
         <button class="btn" id="nightBtn" type="button">Night</button>
       </div>
 
-      <div class="muted small">SSG-COMPANY</div>
+      <div class="muted small">Click/select everything (Count + Good / Not Good / Missing).</div>
     </div>
 
     <div class="topcell right">
@@ -65,7 +65,7 @@
 
     <!-- ITEMS -->
     <section class="card">
-      <h2>Items </h2>
+      <h2>Items (Count + Condition)</h2>
       <div class="item-grid" id="itemsGrid"></div>
 
       <div class="divider"></div>
@@ -106,7 +106,7 @@
       </div>
     </section>
 
-    <!-- OTHER IN POSITION (EMPTY SMALL SECTION) -->
+    <!-- OTHER IN POSITION -->
     <section class="card">
       <h2>Other in Position</h2>
       <div class="subcard">
@@ -123,6 +123,7 @@
         <div class="subcard">
           <label class="field-label">Total items found (count)</label>
           <div class="count-buttons" id="lostFoundCountButtons"></div>
+          <div class="muted small" style="margin-top:8px;">(Auto updates when you add/remove items)</div>
         </div>
 
         <div class="subcard">
@@ -131,13 +132,17 @@
             <select id="lfItemNamePreset" class="select">
               <option value="">Item name (preset)</option>
             </select>
+
             <input id="lfItemNameOther" class="input" placeholder="Or type item name (optional)" />
+
             <select id="lfWhere" class="select">
               <option value="">Where found</option>
             </select>
+
             <select id="lfFoundBy" class="select">
               <option value="">Found by (staff)</option>
             </select>
+
             <input id="lfTime" type="time" step="60" class="input" />
             <button class="btn" id="lfAddBtn" type="button">Add</button>
           </div>
@@ -152,36 +157,36 @@
       </div>
     </section>
 
+    <!-- ADMIN SECTION -->
+    <section class="card" id="adminSection">
+      <h2>Admin — Manage Staff</h2>
 
-    <!-- ADMIN: MANAGE STAFF -->
-<section class="card" id="adminSection">
-  <h2>Admin — Manage Staff</h2>
+      <div class="grid2">
+        <div class="subcard">
+          <label class="field-label">Add staff name</label>
+          <div class="admin-row">
+            <input id="newStaffInput" class="input" placeholder="Type name (e.g., Mohamed)" />
+            <button class="btn primary" id="addStaffBtn" type="button">Add</button>
+          </div>
+          <div class="muted small" style="margin-top:8px;">
+            Names are saved on this PC only.
+          </div>
+        </div>
 
-  <div class="grid2">
-    <div class="subcard">
-      <label class="field-label">Add staff name</label>
-      <div class="admin-row">
-        <input id="newStaffInput" class="input" placeholder="Type name (e.g., Mohamed)" />
-        <button class="btn primary" id="addStaffBtn" type="button">Add</button>
+        <div class="subcard">
+          <label class="field-label">Current staff list</label>
+          <div id="staffListUI" class="staff-list"></div>
+
+          <div class="divider"></div>
+
+          <div class="actions">
+            <button class="btn" id="resetStaffBtn" type="button">Reset to Default</button>
+          </div>
+        </div>
       </div>
-      <div class="muted small" style="margin-top:8px;">
-        Tip: Names are saved on this PC only.
-      </div>
-    </div>
+    </section>
 
-    <div class="subcard">
-      <label class="field-label">Current staff list</label>
-      <div id="staffListUI" class="staff-list"></div>
-
-      <div class="divider"></div>
-
-      <div class="actions">
-        <button class="btn" id="resetStaffBtn" type="button">Reset to Default</button>
-      </div>
-    </div>
-  </div>
-</section>
-    <!-- SAVED LOGS (FIXED HEIGHT + SCROLL) -->
+    <!-- SAVED LOGS -->
     <section class="card">
       <h2>Saved Logs</h2>
 

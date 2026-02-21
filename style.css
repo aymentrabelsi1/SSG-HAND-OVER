@@ -395,3 +395,53 @@ body[data-theme="light"] .staff-chip{
 }
 
 .staff-chip strong{ font-size: 14px; }
+
+.report{
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.report-table{
+  width: 100%;
+  border-collapse: collapse;
+  background: rgba(10,12,16,.25);
+}
+body[data-theme="light"] .report-table{
+  background: rgba(255,255,255,.98);
+}
+
+.report-table th,
+.report-table td{
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: 13px;
+}
+
+.report-table th{
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: rgba(214,179,106,.08);
+}
+body[data-theme="light"] .report-table th{
+  background: rgba(184,137,44,.10);
+}
+
+.badge{
+  display:inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(214,179,106,.12);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mini{
+  font-size: 12px;
+  color: var(--muted);
+}
