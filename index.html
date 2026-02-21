@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Shift Handover (7–7)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topcell left">
+      <div class="label">DATE</div>
+      <input id="dateInput" type="date" />
+      <p id="handoverSentence" class="handover-sentence"></p>
+    </div>
+
+    <div class="topcell center">
+      <div class="shift-row">
+        <span class="pill" id="shiftPill">Day Shift (07:00–19:00)</span>
+        <button class="btn theme-toggle" id="themeToggleBtn" type="button">Light</button>
+      </div>
+
+      <div class="shift-buttons">
+        <button class="btn" id="dayBtn" type="button">Day</button>
+        <button class="btn" id="nightBtn" type="button">Night</button>
+      </div>
+
+      <div class="muted small">SSG-COMPANY</div>
+    </div>
+
+    <div class="topcell right">
+      <div class="label">TIME</div>
+      <input id="timeInput" type="time" step="60" />
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- FORM -->
+    <section class="card">
+      <h2>Handover / Takeover</h2>
+
+      <div class="grid2">
+        <div>
+          <label class="field-label">Outgoing Staff (Handover)</label>
+          <select id="outgoingSelect" class="select"></select>
+        </div>
+        <div>
+          <label class="field-label">Incoming Staff (Takeover)</label>
+          <select id="incomingSelect" class="select"></select>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="actions">
+        <button class="btn primary" id="saveBtn" type="button">Save Log</button>
+        <button class="btn" id="clearBtn" type="button">Clear Form</button>
+        <button class="btn" id="printBtn" type="button">Print</button>
+      </div>
+
+      <p class="muted small">Logs are saved on this device/browser (localStorage).</p>
+    </section>
+
+    <!-- ITEMS -->
+    <section class="card">
+      <h2>Items </h2>
+      <div class="item-grid" id="itemsGrid"></div>
+
+      <div class="divider"></div>
+
+      <div class="twoCols">
+        <div class="subcard">
+          <h3>Cameras (Working)</h3>
+          <div class="muted small">Select number working (0–64)</div>
+          <select id="camWorkingSelect" class="select"></select>
+        </div>
+
+        <div class="subcard">
+          <h3>Cameras (Not Working)</h3>
+          <div class="muted small">Select number not working (0–64)</div>
+          <select id="camNotWorkingSelect" class="select"></select>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="subcard">
+        <h3>Landline</h3>
+        <div class="grid2">
+          <div>
+            <label class="field-label">Landline number</label>
+            <select id="landlineNumber" class="select">
+              <option value="01">01</option>
+              <option value="02">02</option>
+              <option value="03">03</option>
+              <option value="04">04</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Condition</label>
+            <div class="seg" id="landlineSeg"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- OTHER IN POSITION (EMPTY SMALL SECTION) -->
+    <section class="card">
+      <h2>Other in Position</h2>
+      <div class="subcard">
+        <label class="field-label">Other in position (optional)</label>
+        <textarea id="otherInPositionText" class="input" rows="3" placeholder="Write if something new in position..."></textarea>
+      </div>
+    </section>
+
+    <!-- LOST & FOUND -->
+    <section class="card">
+      <h2>Lost &amp; Found</h2>
+
+      <div class="grid2">
+        <div class="subcard">
+          <label class="field-label">Total items found (count)</label>
+          <div class="count-buttons" id="lostFoundCountButtons"></div>
+        </div>
+
+        <div class="subcard">
+          <label class="field-label">Add found item</label>
+          <div class="lf-form">
+            <select id="lfItemNamePreset" class="select">
+              <option value="">Item name (preset)</option>
+            </select>
+            <input id="lfItemNameOther" class="input" placeholder="Or type item name (optional)" />
+            <select id="lfWhere" class="select">
+              <option value="">Where found</option>
+            </select>
+            <select id="lfFoundBy" class="select">
+              <option value="">Found by (staff)</option>
+            </select>
+            <input id="lfTime" type="time" step="60" class="input" />
+            <button class="btn" id="lfAddBtn" type="button">Add</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <div class="subcard">
+        <h3>Items list</h3>
+        <div id="lfList" class="lf-list"></div>
+      </div>
+    </section>
+
+
+    <!-- ADMIN: MANAGE STAFF -->
+<section class="card" id="adminSection">
+  <h2>Admin — Manage Staff</h2>
+
+  <div class="grid2">
+    <div class="subcard">
+      <label class="field-label">Add staff name</label>
+      <div class="admin-row">
+        <input id="newStaffInput" class="input" placeholder="Type name (e.g., Mohamed)" />
+        <button class="btn primary" id="addStaffBtn" type="button">Add</button>
+      </div>
+      <div class="muted small" style="margin-top:8px;">
+        Tip: Names are saved on this PC only.
+      </div>
+    </div>
+
+    <div class="subcard">
+      <label class="field-label">Current staff list</label>
+      <div id="staffListUI" class="staff-list"></div>
+
+      <div class="divider"></div>
+
+      <div class="actions">
+        <button class="btn" id="resetStaffBtn" type="button">Reset to Default</button>
+      </div>
+    </div>
+  </div>
+</section>
+    <!-- SAVED LOGS (FIXED HEIGHT + SCROLL) -->
+    <section class="card">
+      <h2>Saved Logs</h2>
+
+      <div class="history-actions">
+        <button class="btn" id="refreshLogsBtn" type="button">Refresh</button>
+        <button class="btn" id="toggleViewBtn" type="button">Show All</button>
+        <button class="btn danger" id="clearAllLogsBtn" type="button">Delete All Logs</button>
+      </div>
+
+      <div id="savedLogsList" class="history history-box"></div>
+      <div id="logsHint" class="muted small" style="margin-top:10px;"></div>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="muted small">Shift Handover (7–7) • Offline • Click-based</div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
